@@ -17,6 +17,8 @@ public class CollectionManager : MonoBehaviour
     public string winTitle = "MISSION COMPLETE";
     public string winSubtitleFormat = "All {0} coins collected";
     public string restartHint = "Press R to restart";
+    public string timerLabel = "Time";
+    public string winTimeFormat = "Completed in {0}";
 
     [Header("Colors")]
     public Color boxColor = new Color(0.45f, 0.06f, 0.09f, 0.85f);
@@ -29,10 +31,13 @@ public class CollectionManager : MonoBehaviour
 
     public int Collected { get; private set; }
     public int Total { get; private set; }
+    public float ElapsedTime { get; private set; }
 
     Text counterText;
+    Text timerText;
     GameObject winPanel;
     Text winSubtitleText;
+    Text winTimeText;
     bool hasWon;
     Font font;
 
@@ -48,16 +53,35 @@ public class CollectionManager : MonoBehaviour
     {
         Total = FindObjectsOfType<Collectible>().Length;
         Collected = 0;
+        ElapsedTime = 0f;
         UpdateCounter();
+        UpdateTimer();
     }
 
     void Update()
     {
-        if (hasWon && Input.GetKeyDown(restartKey))
+        if (!hasWon)
+        {
+            ElapsedTime += Time.deltaTime;
+            UpdateTimer();
+        }
+        else if (Input.GetKeyDown(restartKey))
         {
             Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            // Load by name: buildIndex is -1 when the scene is not in Build Settings.
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
+    }
+
+    void UpdateTimer()
+    {
+        timerText.text = $"{timerLabel}: {FormatTime(ElapsedTime)}";
+    }
+
+    static string FormatTime(float seconds)
+    {
+        int total = Mathf.FloorToInt(seconds);
+        return $"{total / 60:00}:{total % 60:00}";
     }
 
     public void Collect()
@@ -76,7 +100,9 @@ public class CollectionManager : MonoBehaviour
     void Win()
     {
         hasWon = true;
+        UpdateTimer();
         winSubtitleText.text = string.Format(winSubtitleFormat, Total);
+        winTimeText.text = string.Format(winTimeFormat, FormatTime(ElapsedTime));
         winPanel.SetActive(true);
 
         if (winSound != null)
@@ -108,13 +134,16 @@ public class CollectionManager : MonoBehaviour
         RectTransform box = CreateImage("ObjectiveBox", canvasGO.transform, boxColor);
         box.anchorMin = box.anchorMax = box.pivot = new Vector2(0f, 1f);
         box.anchoredPosition = new Vector2(30f, -30f);
-        box.sizeDelta = new Vector2(460f, 100f);
+        box.sizeDelta = new Vector2(460f, 136f);
 
         Text title = CreateText("Title", box, objectiveTitle, 28, titleColor, FontStyle.Bold, TextAnchor.UpperLeft);
         Place(title.rectTransform, new Vector2(18f, -12f), new Vector2(430f, 36f));
 
         counterText = CreateText("Counter", box, "", 26, Color.white, FontStyle.Normal, TextAnchor.UpperLeft);
         Place(counterText.rectTransform, new Vector2(18f, -52f), new Vector2(430f, 34f));
+
+        timerText = CreateText("Timer", box, "", 26, Color.white, FontStyle.Normal, TextAnchor.UpperLeft);
+        Place(timerText.rectTransform, new Vector2(18f, -88f), new Vector2(430f, 34f));
 
         // Win screen, full screen
         RectTransform panel = CreateImage("WinPanel", canvasGO.transform, new Color(0f, 0f, 0f, 0.65f));
@@ -129,8 +158,11 @@ public class CollectionManager : MonoBehaviour
         winSubtitleText = CreateText("WinSubtitle", panel, "", 40, Color.white, FontStyle.Normal, TextAnchor.MiddleCenter);
         Center(winSubtitleText.rectTransform, -40f, 60f);
 
+        winTimeText = CreateText("WinTime", panel, "", 34, winColor, FontStyle.Normal, TextAnchor.MiddleCenter);
+        Center(winTimeText.rectTransform, -100f, 50f);
+
         Text hint = CreateText("RestartHint", panel, restartHint, 28, new Color(1f, 1f, 1f, 0.7f), FontStyle.Italic, TextAnchor.MiddleCenter);
-        Center(hint.rectTransform, -110f, 50f);
+        Center(hint.rectTransform, -165f, 50f);
 
         winPanel.SetActive(false);
     }
